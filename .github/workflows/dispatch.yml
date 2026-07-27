@@ -1,9 +1,9 @@
 # Fires creatos-production's /api/cron/dispatch every 5 minutes.
-# Lives in this tiny PUBLIC repo because the main repo is private and has no
-# Actions budget (2026-07-27: "Actions budget is preventing further use"),
-# while public-repo Actions are free. Vercel's own cron scheduler was measured
-# firing only its first 3 slots, so this is the scheduler of record for the
-# other 10 jobs. Secret DISPATCH_CRON_SECRET = the deployment's CRON_SECRET.
+# Public repo because the main repo has no Actions budget; Vercel's own cron
+# scheduler fires only its first 3 slots (measured 2026-07-27), so this is the
+# scheduler of record for the other 10 jobs. Secret DISPATCH_CRON_SECRET = the
+# deployment's CRON_SECRET. Single-line curl on purpose: the multiline form
+# was mangled by YAML processing (curl exit 43).
 name: dispatch
 on:
   schedule:
@@ -14,8 +14,10 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 6
     steps:
-      - run: |
-          code=$(curl -s -o /tmp/body -w "%{http_code}" -X POST \
-            -H "Authorization: Bearer ${{ secrets.DISPATCH_CRON_SECRET }}" \
-            https://creatos-production.vercel.app/api/cron/dispatch)
-          echo "dispatch -> $code"; cat /tmp/body; test "$code" = "200"
+      - env:
+          SECRET: ${{ secrets.DISPATCH_CRON_SECRET }}
+        run: |
+          code=$(curl -sS -o body.json -w '%{http_code}' -X POST -H "Authorization: Bearer $SECRET" https://creatos-production.vercel.app/api/cron/dispatch)
+          echo "dispatch -> $code"
+          cat body.json
+          test "$code" = "200"
